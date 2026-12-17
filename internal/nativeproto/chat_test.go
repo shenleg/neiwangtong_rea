@@ -11,9 +11,9 @@ import (
 	"testing"
 )
 
-// TestTextContentStaticVector 验证已恢复的普通文本结构、字体字符串和独立GUID内存字节，保留空格、换行、URL及字面实体。
+// TestTextContentStaticVector 验证已恢复的普通文本结构、字体字符串和独立GUID内存字节，保留空格、换行及字面实体。
 func TestTextContentStaticVector(t *testing.T) {
-	const text = "中文🙂 空格\r\n\t<&>\"' &nbsp; &amp; \\n https://example.invalid/a"
+	const text = "中文🙂 空格\r\n\t<&>\"' &nbsp; &amp; \\n"
 	content, err := encodeTextContent(text, bytes.NewReader(make([]byte, 16)))
 	if err != nil {
 		t.Fatal(err)

@@ -1,4 +1,4 @@
-// 本文件编解码1004在线单聊及其1005/1006回执，并构造样本支持的纯文本JSON内容；不建立网络连接或判断送达。
+// 本文件编解码1004在线单聊及其1005/1006回执，并构造样本支持的文字与链接JSON内容；不建立网络连接或判断送达。
 package nativeproto
 
 import (
@@ -127,7 +127,8 @@ type textDocument struct {
 }
 
 type textItem struct {
-	Text textValue `json:"txt"`
+	Text *textValue `json:"txt,omitempty"`
+	Link *linkValue `json:"lnk,omitempty"`
 }
 
 type textValue struct {
@@ -135,11 +136,15 @@ type textValue struct {
 	Value string `json:"v"`
 }
 
+type linkValue struct {
+	Value string `json:"v"`
+}
+
 type textFont struct {
 	Size string `json:"s"`
 }
 
-// EncodeTextContent 将非空纯文本编码为ver=6.0的shiyeline内容JSON，生成独立正文GUID；返回新字符串。
+// EncodeTextContent 将非空文本编码为ver=6.0的shiyeline内容JSON，生成独立正文GUID，并以原生lnk片段表示HTTP(S)链接。
 // 超过MaxTextBytes、UTF-8/XML文本非法或随机源失败时返回错误；不规范化换行、不把字面反斜杠转成换行。
 func EncodeTextContent(text string) (string, error) {
 	return encodeTextContent(text, rand.Reader)
@@ -162,7 +167,7 @@ func encodeTextContent(text string, random io.Reader) (string, error) {
 	}
 	// 版本、普通文本类型和10号字体均按已恢复的IPC内容构造；协议把这些值存为JSON字符串。
 	document := textDocument{Version: "6.0", App: "shiyeline", ID: hex.EncodeToString(guid[:]), Type: "0",
-		Data: []textItem{{Text: textValue{Type: "normal", Value: text}}}, Font: textFont{Size: "10"}}
+		Data: splitTextItems(text), Font: textFont{Size: "10"}}
 	var output bytes.Buffer
 	encoder := json.NewEncoder(&output)
 	// XML转义在外层统一执行；JSON不另把中文、&和尖括号编码成HTML转义。

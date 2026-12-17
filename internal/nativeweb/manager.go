@@ -191,7 +191,7 @@ func (m *Manager) run(ctx context.Context, runID string, run *running, config Co
 		run.client = client
 		m.mu.Unlock()
 		result, runErr = client.Run(ctx, func(event nativeproto.ClientEvent) error {
-			if err := run.log.write(event); err != nil {
+			if err := run.log.writeEvent(event); err != nil {
 				return err
 			}
 			m.mu.Lock()
@@ -201,7 +201,7 @@ func (m *Manager) run(ctx context.Context, runID string, run *running, config Co
 			if event.Stage == "protocol_ready" && m.phase == "starting" {
 				m.phase = "online"
 			}
-			if len(m.events) == 128 { // 页面只保留近期阶段；完整记录始终留在私有JSONL中。
+			if len(m.events) == 128 { // 页面只保留近期阶段；例行心跳之外的运行事实保存在私有JSONL中。
 				m.events = m.events[1:]
 			}
 			m.events = append(m.events, event)

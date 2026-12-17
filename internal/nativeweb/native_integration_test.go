@@ -307,7 +307,7 @@ func nativeFirstStartSendAndRestore(t *testing.T, viaHTTP bool) {
 		t.Fatalf("在线时持久化的目录无法离线恢复：%+v", saved)
 	}
 
-	text := "Web真实模块合成单聊：第一行\n第二行\r\n<&>\"'\\🙂"
+	text := "Web真实模块合成单聊：第一行\nhttp://192.0.2.4:8788/docs?view=one&order=two#top\r\n<&>\"'\\🙂"
 	var response MessageResponse
 	var status int
 	if viaHTTP {

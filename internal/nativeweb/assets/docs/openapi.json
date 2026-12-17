@@ -1397,7 +1397,7 @@
         "type": "string",
         "minLength": 1,
         "x-max-utf8-bytes": 4096,
-        "description": "完整正文，必须是合法 UTF-8 且符合原生文本编码规则，长度 1..4096 UTF-8 字节，不是字符数；OpenAPI maxLength 按字符计，故不用于表示此字节预算。实际换行原样保留，不解释字面 \\n；不做 IPC 字面换行转换。",
+        "description": "完整正文，必须是合法 UTF-8 且符合原生文本编码规则，长度 1..4096 UTF-8 字节，不是字符数；OpenAPI maxLength 按字符计，故不用于表示此字节预算。实际换行原样保留，不解释字面 \\n；不做 IPC 字面换行转换。HTTP(S) 链接直接写入正文，发送端编码为内网通原生链接片段，无需 HTML 或额外字段。",
         "example": "合成正文：第一行\n第二行"
       },
       "SendUserRequest": {

@@ -410,7 +410,8 @@
         const avatar = node("span", "record-avatar", Array.from(record.sender_name)[0] || "人");
         avatar.setAttribute("aria-hidden", "true");
         const content = node("div", "record-content");
-        content.append(heading, node("div", "record-text", record.text));
+        // pre-wrap 不会把文本节点中的单独 CR 显示为换行；仅归一化显示，保留后台原文。
+        content.append(heading, node("div", "record-text", record.text.replace(/\r\n?/g, "\n")));
         item.append(avatar, content);
         fragment.append(item);
         continue;
