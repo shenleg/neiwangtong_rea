@@ -18,7 +18,7 @@ import (
 func TestSessionStartsWithCustomName(t *testing.T) {
 	manager, fake := testManager(t)
 	configs := make(chan Config, 2)
-	manager.factory = func(config Config, _ string, _ *journal, _ func(nativeproto.IncomingMessage) error) (session, error) {
+	manager.factory = func(config Config, _ *journal, _ func(nativeproto.IncomingMessage) error) (session, error) {
 		configs <- config
 		fake.mu.Lock()
 		fake.snapshot.Online = true
@@ -82,7 +82,7 @@ func TestInvalidSessionNamesFailBeforeIO(t *testing.T) {
 	manager.config.DataDir = filepath.Join(t.TempDir(), "not-created")
 	original := manager.State().Name
 	var calls atomic.Int32
-	manager.factory = func(Config, string, *journal, func(nativeproto.IncomingMessage) error) (session, error) {
+	manager.factory = func(Config, *journal, func(nativeproto.IncomingMessage) error) (session, error) {
 		calls.Add(1)
 		t.Error("非法名称不应执行会话工厂")
 		return nil, errors.New("非法名称进入了会话工厂")

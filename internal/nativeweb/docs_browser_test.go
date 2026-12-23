@@ -22,7 +22,7 @@ func TestSwaggerBrowserInteraction(t *testing.T) {
 	}
 	manager, fake, _ := startPublicManager(t)
 	// 浏览器还会主动下线再按新名称上线，合成会话每次重新发布在线，不创建真实socket。
-	manager.factory = func(Config, string, *journal, func(nativeproto.IncomingMessage) error) (session, error) {
+	manager.factory = func(Config, *journal, func(nativeproto.IncomingMessage) error) (session, error) {
 		fake.mu.Lock()
 		fake.snapshot.Online = true
 		fake.mu.Unlock()

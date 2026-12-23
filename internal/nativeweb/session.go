@@ -26,9 +26,9 @@ type session interface {
 	SendGroup(context.Context, string, string) (nativeproto.ChatResult, error)
 }
 
-type sessionFactory func(Config, string, *journal, func(nativeproto.IncomingMessage) error) (session, error)
+type sessionFactory func(Config, *journal, func(nativeproto.IncomingMessage) error) (session, error)
 
-func openNative(config Config, runID string, log *journal, receive func(nativeproto.IncomingMessage) error) (session, error) {
+func openNative(config Config, log *journal, receive func(nativeproto.IncomingMessage) error) (session, error) {
 	ownID, err := nativeproto.LoadOrCreateIdentity(filepath.Join(config.DataDir, "identity"), rand.Reader)
 	if err != nil {
 		return nil, err
@@ -74,13 +74,9 @@ func openNative(config Config, runID string, log *journal, receive func(nativepr
 	if err != nil {
 		return nil, errors.Join(err, discovery.Close())
 	}
-	var directorySequence uint64
 	cfg := nativeproto.ClientConfig{
 		Node: node, Profile: profile, Contacts: directory, LearnContacts: true, GroupChat: true, ReceiveMessage: receive,
-		ObserveDirectory: func(directory *nativeproto.Directory) error {
-			directorySequence++ // Client/Host契约保证目录回调串行；同一次上线可学到多个联系人，逐份保留新快照。
-			return saveDirectory(filepath.Join(config.DataDir, fmt.Sprintf("directory-%s-%08d.json", runID, directorySequence)), directory)
-		},
+		ObserveDirectory: directoryObserver(config.DataDir, directory),
 		ObserveGroup: func(group nativeproto.GroupInfo) error {
 			return log.write(map[string]any{"event": "group_snapshot", "group": group})
 		},

@@ -66,7 +66,7 @@ func TestRestartWaitsForAcceptedSend(t *testing.T) {
 	manager, fake := testManager(t)
 	first := &gatedSendSession{fakeSession: fake, sending: make(chan struct{}), release: make(chan struct{})}
 	var starts atomic.Int32
-	manager.factory = func(_ Config, _ string, _ *journal, _ func(nativeproto.IncomingMessage) error) (session, error) {
+	manager.factory = func(_ Config, _ *journal, _ func(nativeproto.IncomingMessage) error) (session, error) {
 		if starts.Add(1) == 1 {
 			return first, nil
 		}
@@ -112,7 +112,7 @@ func TestPublicRestart(t *testing.T) {
 	manager, fake := testManager(t)
 	first := &gatedRestartSession{fakeSession: fake, stopping: make(chan struct{}), release: make(chan struct{})}
 	var starts atomic.Int32
-	manager.factory = func(_ Config, _ string, _ *journal, _ func(nativeproto.IncomingMessage) error) (session, error) {
+	manager.factory = func(_ Config, _ *journal, _ func(nativeproto.IncomingMessage) error) (session, error) {
 		if starts.Add(1) == 1 {
 			return first, nil
 		}
@@ -180,7 +180,7 @@ func TestRestartCancellationAndCleanupFailure(t *testing.T) {
 			manager, fake := testManager(t)
 			first := &gatedRestartSession{fakeSession: fake, stopping: make(chan struct{}), release: make(chan struct{}), err: tc.err}
 			var starts atomic.Int32
-			manager.factory = func(_ Config, _ string, _ *journal, _ func(nativeproto.IncomingMessage) error) (session, error) {
+			manager.factory = func(_ Config, _ *journal, _ func(nativeproto.IncomingMessage) error) (session, error) {
 				starts.Add(1)
 				return first, nil
 			}
@@ -214,7 +214,7 @@ func TestRestartDuringStartupAndAfterFailure(t *testing.T) {
 	opened := make(chan struct{})
 	release := make(chan struct{})
 	var starts atomic.Int32
-	manager.factory = func(_ Config, _ string, _ *journal, _ func(nativeproto.IncomingMessage) error) (session, error) {
+	manager.factory = func(_ Config, _ *journal, _ func(nativeproto.IncomingMessage) error) (session, error) {
 		switch starts.Add(1) {
 		case 1:
 			close(opened)
@@ -252,7 +252,7 @@ func TestRestartCancelledByClose(t *testing.T) {
 	manager, fake := testManager(t)
 	first := &gatedRestartSession{fakeSession: fake, stopping: make(chan struct{}), release: make(chan struct{})}
 	var starts atomic.Int32
-	manager.factory = func(_ Config, _ string, _ *journal, _ func(nativeproto.IncomingMessage) error) (session, error) {
+	manager.factory = func(_ Config, _ *journal, _ func(nativeproto.IncomingMessage) error) (session, error) {
 		starts.Add(1)
 		return first, nil
 	}

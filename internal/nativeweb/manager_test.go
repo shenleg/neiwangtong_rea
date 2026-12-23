@@ -105,7 +105,7 @@ func testManager(t *testing.T) (*Manager, *fakeSession) {
 			{UserID: "other-peer", Name: "其他联系人", Discovery: netip.MustParseAddrPort("127.0.0.3:9011")}},
 		Groups: []nativeproto.GroupInfo{{GroupID: "group-two", Name: "双成员群", Members: []string{"synthetic-own", "synthetic-peer"}},
 			{GroupID: "group-three", Name: "多成员群", Members: []string{"synthetic-own", "synthetic-peer", "other-peer"}}}}}
-	manager.factory = func(_ Config, _ string, _ *journal, receive func(nativeproto.IncomingMessage) error) (session, error) {
+	manager.factory = func(_ Config, _ *journal, receive func(nativeproto.IncomingMessage) error) (session, error) {
 		fake.mu.Lock()
 		fake.receive = receive
 		fake.mu.Unlock()
@@ -393,7 +393,7 @@ func TestCancellationDoesNotHideCleanupFailure(t *testing.T) {
 func TestFactoryFailureRemainsFailedWithoutReconnect(t *testing.T) {
 	manager, _ := testManager(t)
 	var calls atomic.Int32
-	manager.factory = func(Config, string, *journal, func(nativeproto.IncomingMessage) error) (session, error) {
+	manager.factory = func(Config, *journal, func(nativeproto.IncomingMessage) error) (session, error) {
 		calls.Add(1)
 		return nil, errors.New("synthetic setup failure")
 	}
@@ -403,39 +403,5 @@ func TestFactoryFailureRemainsFailedWithoutReconnect(t *testing.T) {
 	state := awaitPhase(t, manager, "failed")
 	if state.Error != "synthetic setup failure" || calls.Load() != 1 {
 		t.Fatalf("失败处理错误：%+v calls=%d", state, calls.Load())
-	}
-}
-
-// TestDirectoryPersistenceAndCorruption 验证自己的联系人新快照可只读恢复；损坏最新文件不静默回退，历史文件不覆盖。
-func TestDirectoryPersistenceAndCorruption(t *testing.T) {
-	dir := t.TempDir()
-	ownID := "00112233445566778899aabbccddeeff"
-	if err := os.WriteFile(filepath.Join(dir, "identity"), []byte(ownID), 0600); err != nil {
-		t.Fatal(err)
-	}
-	directory, err := nativeproto.NewDirectory(ownID, []nativeproto.Contact{{UserID: "synthetic-peer", Name: "合成联系人", Discovery: netip.MustParseAddrPort("127.0.0.2:9011")}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(dir, "directory-0001.json")
-	if err := saveDirectory(path, directory); err != nil {
-		t.Fatal(err)
-	}
-	if err := saveDirectory(path, directory); err == nil {
-		t.Fatal("已有快照不得覆盖")
-	}
-	loaded, err := loadDirectory(dir, ownID)
-	if err != nil || len(loaded.ListContacts()) != 1 {
-		t.Fatalf("恢复失败：%v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "directory-0002.json"), []byte(`{"contacts":`), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := loadDirectory(dir, ownID); err == nil {
-		t.Fatal("损坏新快照不得静默回退")
-	}
-	data, err := os.ReadFile(path)
-	if err != nil || !json.Valid(data) {
-		t.Fatal("历史文件损坏")
 	}
 }

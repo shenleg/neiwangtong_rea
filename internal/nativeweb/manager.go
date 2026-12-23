@@ -128,9 +128,12 @@ func New(config Config) (*Manager, error) {
 		}
 		snapshot.Contacts = directory.ListContacts()
 	} else {
-		paths, err := filepath.Glob(filepath.Join(config.DataDir, "directory-*.json"))
-		if err != nil || len(paths) != 0 {
-			return nil, fmt.Errorf("联系人快照存在但所属身份缺失: %v", err)
+		path, err := directorySnapshotPath(config.DataDir)
+		if err != nil {
+			return nil, err
+		}
+		if path != "" {
+			return nil, fmt.Errorf("联系人快照存在但所属身份缺失")
 		}
 	}
 	return &Manager{config: config, factory: openNative, phase: "offline", saved: snapshot, historyID: time.Now().UTC().Format(time.RFC3339Nano)}, nil
@@ -177,12 +180,12 @@ func (m *Manager) startLocked(name string) error {
 	m.current, m.started, m.phase, m.stage, m.lastErr = run, &now, "starting", "starting", ""
 	m.events = nil
 	m.saved.Groups = nil // 新会话必须重新同步，不能拿历史成员向变化后的群发送。
-	go m.run(ctx, runID, run, config)
+	go m.run(ctx, run, config)
 	return nil
 }
 
-func (m *Manager) run(ctx context.Context, runID string, run *running, config Config) {
-	client, runErr := m.factory(config, runID, run.log, func(message nativeproto.IncomingMessage) error {
+func (m *Manager) run(ctx context.Context, run *running, config Config) {
+	client, runErr := m.factory(config, run.log, func(message nativeproto.IncomingMessage) error {
 		return m.receive(run, message)
 	})
 	var result nativeproto.ClientResult

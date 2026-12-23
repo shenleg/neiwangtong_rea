@@ -1,13 +1,11 @@
-// 本文件验证独立Web节点的显式网络配置，并读取属于该身份的联系人快照；不访问Windows客户端资料。
+// 本文件验证独立Web节点的显式网络配置，不访问Windows客户端资料。
 package nativeweb
 
 import (
 	"errors"
 	"fmt"
 	"net/netip"
-	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -68,28 +66,4 @@ func broadcast(prefix netip.Prefix) netip.Addr {
 		value[bit/8] |= 1 << uint(7-bit%8)
 	}
 	return netip.AddrFrom4(value)
-}
-
-// loadDirectory 读取最近一次成功保存的本身份联系人快照；损坏时直接报错，不退回旧文件或忽略错误。
-func loadDirectory(dataDir, ownID string) (*nativeproto.Directory, error) {
-	paths, err := filepath.Glob(filepath.Join(dataDir, "directory-*.json"))
-	if err != nil {
-		return nil, err
-	}
-	if len(paths) == 0 {
-		return nativeproto.NewDirectory(ownID, nil)
-	}
-	sort.Strings(paths)
-	file, err := os.Open(paths[len(paths)-1])
-	if err != nil {
-		return nil, err
-	}
-	directory, readErr := nativeproto.LoadDirectory(file)
-	if err := errors.Join(readErr, file.Close()); err != nil {
-		return nil, err
-	}
-	if directory.OwnUserID() != ownID {
-		return nil, fmt.Errorf("联系人快照不属于当前独立身份")
-	}
-	return directory, nil
 }

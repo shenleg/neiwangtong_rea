@@ -16,7 +16,7 @@ import (
 // TestJournalSkipsRoutineHeartbeats 验证正常1016不会持续写盘，诊断事件和最终结果仍可追溯。
 func TestJournalSkipsRoutineHeartbeats(t *testing.T) {
 	manager, fake := testManager(t)
-	manager.factory = func(_ Config, _ string, _ *journal, _ func(nativeproto.IncomingMessage) error) (session, error) {
+	manager.factory = func(_ Config, _ *journal, _ func(nativeproto.IncomingMessage) error) (session, error) {
 		return &heartbeatSession{fake}, nil
 	}
 	if err := manager.Start(manager.State().Name); err != nil {

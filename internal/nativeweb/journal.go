@@ -100,16 +100,3 @@ func (j *journal) close() error {
 	defer j.mu.Unlock()
 	return j.file.Close()
 }
-
-// saveDirectory 每次上线保存一份新快照，保留历史和失败文件；没有静默覆盖或失败后回退。
-func saveDirectory(path string, directory *nativeproto.Directory) error {
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if err != nil {
-		return err
-	}
-	writeErr := directory.Write(file)
-	if writeErr == nil {
-		writeErr = file.Sync()
-	}
-	return errors.Join(writeErr, file.Close())
-}

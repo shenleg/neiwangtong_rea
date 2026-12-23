@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -107,18 +106,6 @@ func (a *authManager) checkDisk() error {
 	return nil
 }
 
-// syncAuthDirectory 在支持目录 fsync 的平台持久化目录项；Windows 不支持对目录使用 File.Sync。
-func syncAuthDirectory(path string) error {
-	if runtime.GOOS == "windows" {
-		return nil
-	}
-	d, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	return errors.Join(d.Sync(), d.Close())
-}
-
 func (a *authManager) save(c credentials) error {
 	data, err := json.Marshal(c)
 	if err != nil {
@@ -141,7 +128,7 @@ func (a *authManager) save(c credentials) error {
 	if err = os.Rename(f.Name(), filepath.Join(a.dir, "auth.json")); err != nil {
 		return err
 	}
-	if err = syncAuthDirectory(a.dir); err != nil {
+	if err = syncDataDirectory(a.dir); err != nil {
 		return err
 	}
 	a.creds = &c
@@ -291,7 +278,7 @@ func (a *authManager) serve(w http.ResponseWriter, r *http.Request) {
 				e = errors.Join(e, f.Close())
 			}
 			if e == nil {
-				e = syncAuthDirectory(a.dir)
+				e = syncDataDirectory(a.dir)
 			}
 			if e == nil {
 				e = a.save(c)

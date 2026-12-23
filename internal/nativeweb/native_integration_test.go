@@ -156,6 +156,19 @@ func TestNativeIntegrationManyOnlineClients(t *testing.T) {
 			}
 		}
 		if online == count && len(state.Contacts) == count {
+			restored, err := New(config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if contacts := restored.State().Contacts; len(contacts) != count {
+				t.Fatalf("单份通讯录未恢复全部合成联系人: %+v", contacts)
+			}
+			if path, err := directorySnapshotPath(config.DataDir); err != nil || path != filepath.Join(config.DataDir, directoryFile) {
+				t.Fatalf("未使用固定快照: %q %v", path, err)
+			}
+			if old, err := filepath.Glob(filepath.Join(config.DataDir, "directory-*.json")); err != nil || len(old) != 0 {
+				t.Fatalf("不应逐对端生成历史快照: %v %v", old, err)
+			}
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
