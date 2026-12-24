@@ -73,6 +73,24 @@ func TestHandshakeRoundTrip(t *testing.T) {
 	}
 }
 
+// TestDecodeHandshakeNameWithNBSP 防止原版名称中的 &nbsp; 导致在线联系人握手失败，且字面实体不被二次解码。
+func TestDecodeHandshakeNameWithNBSP(t *testing.T) {
+	frame := mustHandshakeFrame(t)
+	start := strings.Index(frame.Payload, "<NAME>") + len("<NAME>")
+	end := strings.Index(frame.Payload, "</NAME>")
+	frame.Payload = frame.Payload[:start] + "合成&nbsp;联系人 &amp;nbsp;" + frame.Payload[end:]
+
+	got, err := DecodeHandshake(frame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := syntheticHandshake()
+	want.Info[0].Value = "合成 联系人 &nbsp;"
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got = %#v; want %#v", got, want)
+	}
+}
+
 // TestHandshakeAllowsMinimalFieldsAndZeroPorts 验证不臆测厂商必需叶子集合，且全部零端口可以往返。
 func TestHandshakeAllowsMinimalFieldsAndZeroPorts(t *testing.T) {
 	want := Handshake{Features: []XMLField{{Name: "CUSTOM", Value: "0"}}, Info: []XMLField{{Name: "CUSTOM_INFO", Value: ""}}}
@@ -132,6 +150,8 @@ func TestDecodeHandshakeRejectsStructure(t *testing.T) {
 		{"empty-feature", `<BUILD>3055</BUILD>`, ""},
 		{"duplicate-feature", `<BUILD>3055</BUILD>`, `<BUILD>3055</BUILD><BUILD>1</BUILD>`},
 		{"duplicate-info", "<NAME>", "<NAME>first</NAME><NAME>"},
+		{"unknown-name-entity", "<NAME>", "<NAME>&unknown;"},
+		{"missing-entity-semicolon", "</NAME>", "&nbsp</NAME>"},
 		{"nested-info", "<EMPTY></EMPTY>", "<EMPTY><INNER/></EMPTY>"},
 		{"mixed-info", "<INFO>", "<INFO>unexpected"},
 		{"nested-feature", "<BUILD>3055</BUILD>", "<BUILD><INNER/></BUILD>"},

@@ -79,6 +79,7 @@ func NewPeer(localUserID, remoteUserID string, maxFrameBytes uint32) (*Peer, err
 
 // Observe 记录一条完整、已由 ENet 解包/重组的消息；outbound=true 表示本机发出，at 为会话起点后的单调时间。
 // 依已验证控制时序限制初始顺序：type 4、双向1000、双向1018，再接受单聊/群聊/回执、心跳、群资料及QUIT。
+// 本机已发 READY、仍等对端 READY 时，合法入站心跳只记录观察时刻，不计入在线活动。
 // 截断、尾随字节、身份冲突、时间倒退或未支持的消息/顺序返回错误且不推进状态。
 // 本方法只记录发送事实，不实际发送，也不把 ACK 或状态 online 转成 recipient_observed。
 func (p *Peer) Observe(outbound bool, data []byte, at time.Duration) error {
@@ -108,6 +109,14 @@ func (p *Peer) Observe(outbound bool, data []byte, at time.Duration) error {
 	}
 	if reader.Len() != 0 {
 		return fmt.Errorf("会话输入必须恰好一条应用帧")
+	}
+	if frame.Command == CommandHeartbeat && !outbound && p.status.State == PeerReadying && p.status.LocalReady {
+		// 对端有时先发心跳再发 READY；心跳不能替代 READY 或刷新在线计时。
+		if err := DecodeControl(frame); err != nil {
+			return err
+		}
+		p.lastAt = at
+		return nil
 	}
 	if err := p.observeFrame(outbound, frame); err != nil {
 		return err

@@ -80,9 +80,10 @@ func EncodeHandshake(value Handshake) (Frame, error) {
 	return encodeMessage(CommandHandshake, "X_HANDSHARK", []messageElement{{name: "FEATURE", children: features}, {name: "INFO", children: info}, net})
 }
 
-// DecodeHandshake 解析 1000 帧，保留 FEATURE/INFO 叶子及属性并将端口换回主机序；格式、版本、结构或端口不受支持时返回错误。
+// DecodeHandshake 解析 1000 帧，保留 FEATURE/INFO 叶子及属性并将端口换回主机序。
+// 原版握手中的 &nbsp; 按协议约定解码为普通空格；格式、版本、结构或端口不受支持时返回错误。
 func DecodeHandshake(frame Frame) (Handshake, error) {
-	root, err := decodeMessage(frame, CommandHandshake, "X_HANDSHARK")
+	root, err := decodeMessageEntities(frame, CommandHandshake, "X_HANDSHARK", map[string]string{"nbsp": " "})
 	if err != nil {
 		return Handshake{}, err
 	}

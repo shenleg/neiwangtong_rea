@@ -1,10 +1,11 @@
-// 本文件验证运行日志抑制正常心跳、按整条JSONL分段及保留既有记录；只使用临时目录和合成会话。
+// 本文件验证运行日志抑制正常心跳、保护诊断端点、按整条JSONL分段及保留既有记录；只使用临时目录和合成会话。
 package nativeweb
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,6 +56,59 @@ func (s *heartbeatSession) Run(ctx context.Context, observe func(nativeproto.Cli
 		}
 	}
 	if err := observe(nativeproto.ClientEvent{Stage: "control_received", Command: nativeproto.CommandHeartbeat, Error: "合成心跳异常"}); err != nil {
+		return nativeproto.ClientResult{}, err
+	}
+	return s.fakeSession.Run(ctx, observe)
+}
+
+// TestJournalKeepsPeerENetPrivate 验证失败端点只写会话日志，已认证的网页状态仍能看见失败但不能看见端点。
+func TestJournalKeepsPeerENetPrivate(t *testing.T) {
+	manager, fake := testManager(t)
+	const endpoint = "192.0.2.42:19012"
+	manager.factory = func(_ Config, _ *journal, _ func(nativeproto.IncomingMessage) error) (session, error) {
+		return &peerFailureSession{fakeSession: fake, endpoint: endpoint}, nil
+	}
+	handler := testHandler(t, manager)
+	if response := performRequest(handler, http.MethodPost, "/api/session/start", `{}`); response.Code != http.StatusAccepted {
+		t.Fatalf("上线：%d %s", response.Code, response.Body.String())
+	}
+	awaitPhase(t, manager, "online")
+	response := performRequest(handler, http.MethodGet, "/api/state", "")
+	body := response.Body.String()
+	if response.Code != http.StatusOK || !strings.Contains(body, `"stage":"peer_failed"`) || strings.Contains(body, `"peer_enet"`) || strings.Contains(body, endpoint) {
+		t.Fatalf("网页状态应保留失败事件但不公开端点：%d %s", response.Code, body)
+	}
+	manager.Stop()
+	awaitPhase(t, manager, "offline")
+	paths, err := filepath.Glob(filepath.Join(manager.config.DataDir, "session-*.jsonl"))
+	if err != nil || len(paths) != 1 {
+		t.Fatalf("运行日志应有一份：%d %v", len(paths), err)
+	}
+	data, err := os.ReadFile(paths[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		var event nativeproto.ClientEvent
+		if err := json.Unmarshal([]byte(line), &event); err != nil {
+			t.Fatal(err)
+		}
+		if event.Stage == "peer_failed" && event.PeerIndex == 61 && event.PeerENet == endpoint {
+			return
+		}
+	}
+	t.Fatal("私有日志缺少失败连接的端点")
+}
+
+type peerFailureSession struct {
+	*fakeSession
+	endpoint string
+}
+
+// Run 发出一条含合成端点的失败事件后沿用合成会话生命周期；返回回调或会话错误，不连接网络。
+func (s *peerFailureSession) Run(ctx context.Context, observe func(nativeproto.ClientEvent) error) (nativeproto.ClientResult, error) {
+	event := nativeproto.ClientEvent{Stage: "peer_failed", PeerIndex: 61, PeerENet: s.endpoint, Error: "合成连接失败"}
+	if err := observe(event); err != nil {
 		return nativeproto.ClientResult{}, err
 	}
 	return s.fakeSession.Run(ctx, observe)

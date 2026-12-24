@@ -197,6 +197,7 @@ func (m *Manager) run(ctx context.Context, run *running, config Config) {
 			if err := run.log.writeEvent(event); err != nil {
 				return err
 			}
+			event.PeerENet = "" // 对端连接端点仅供私有会话日志诊断，不进入网页状态。
 			m.mu.Lock()
 			defer m.mu.Unlock()
 			m.stage = event.Stage

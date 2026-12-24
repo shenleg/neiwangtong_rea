@@ -45,6 +45,7 @@ type ClientEvent struct {
 	DisconnectData  *uint32   `json:"disconnect_data,omitempty"`
 	MessageID       string    `json:"message_id,omitempty"`
 	PeerIndex       uint16    `json:"peer_index,omitempty"` // Host内部连接序号，不是对端身份或名称。
+	PeerENet        string    `json:"peer_enet,omitempty"`  // 仅Host的peer_failed设置，记录本次尝试的对端ENet端点。
 	Error           string    `json:"error,omitempty"`      // 明确运行错误，不含聊天正文。
 }
 

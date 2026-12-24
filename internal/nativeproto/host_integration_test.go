@@ -291,7 +291,7 @@ func TestHostDirectoryFailureStopsAll(t *testing.T) {
 	}
 }
 
-// TestHostPeerFailureIsolated 验证单peer业务协议错误只停止该连接，记录明确原因，其余peer仍可发送。
+// TestHostPeerFailureIsolated 验证单peer失败记录实际尝试的端点，且不影响其他peer发送。
 func TestHostPeerFailureIsolated(t *testing.T) {
 	messages := make(chan hostObservedText, 8)
 	run := hostSyntheticFixture(t, 3, nil, nil, func(index int, frame Frame) (*Frame, error) {
@@ -312,8 +312,9 @@ func TestHostPeerFailureIsolated(t *testing.T) {
 	}
 	<-messages
 	failed := awaitResidentEvent(t, run.events, "peer_failed", "")
-	if failed.Error == "" || failed.PeerIndex == 0 {
-		t.Fatalf("peer失败缺少原因和序号: %+v", failed)
+	wantENet := netip.AddrPortFrom(run.discoveries[0].LocalAddr().(*net.UDPAddr).AddrPort().Addr(), run.nodes[0].ENetPort)
+	if failed.Error == "" || failed.PeerIndex == 0 || failed.PeerENet != wantENet.String() {
+		t.Fatalf("peer失败应记录原因、序号和对端端点 %s: %+v", wantENet, failed)
 	}
 	awaitHostSnapshot(t, run.host, func(snapshot ClientSnapshot) bool { return snapshot.Online && len(snapshot.OnlineUserIDs) == 2 })
 	for i := 1; i < 3; i++ {

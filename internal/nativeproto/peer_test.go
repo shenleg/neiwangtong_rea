@@ -20,8 +20,8 @@ func observeSyntheticFrame(t *testing.T, peer *Peer, outbound bool, frame Frame,
 	}
 }
 
-// newSyntheticPeer 创建并观察节点和双向握手/READY，返回 online 离线实例；初始化失败终止 t。
-func newSyntheticPeer(t *testing.T) *Peer {
+// newSyntheticHandshakenPeer 返回已观察节点和双向 1000、尚未交换 READY 的离线实例；初始化失败终止 t。
+func newSyntheticHandshakenPeer(t *testing.T) *Peer {
 	t.Helper()
 	peer, err := NewPeer("local-synthetic", "remote-synthetic", 1<<20)
 	if err != nil {
@@ -42,15 +42,72 @@ func newSyntheticPeer(t *testing.T) *Peer {
 	for _, direction := range []bool{false, true} {
 		observeSyntheticFrame(t, peer, direction, mustHandshakeFrame(t), 0)
 	}
+	return peer
+}
+
+// newSyntheticPeer 返回已完成双向 READY 的离线实例；初始化失败终止 t。
+func newSyntheticPeer(t *testing.T) *Peer {
+	t.Helper()
+	peer := newSyntheticHandshakenPeer(t)
 	for _, direction := range []bool{true, false} {
-		id := peer.senderID(direction)
-		ready, err := EncodeReady(Ready{UserID: id})
-		if err != nil {
-			t.Fatal(err)
-		}
-		observeSyntheticFrame(t, peer, direction, ready, 0)
+		observeSyntheticReady(t, peer, direction, 0)
 	}
 	return peer
+}
+
+// observeSyntheticReady 按 direction 提交实际发送方的 READY；编码或观察失败终止 t，at 为单调时间。
+func observeSyntheticReady(t *testing.T, peer *Peer, direction bool, at time.Duration) {
+	t.Helper()
+	ready, err := EncodeReady(Ready{UserID: peer.senderID(direction)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	observeSyntheticFrame(t, peer, direction, ready, at)
+}
+
+// TestPeerIgnoresHeartbeatWhileWaitingForRemoteReady 回归本机发出 READY 后先收到心跳导致会话中断的问题。
+func TestPeerIgnoresHeartbeatWhileWaitingForRemoteReady(t *testing.T) {
+	peer := newSyntheticHandshakenPeer(t)
+	observeSyntheticReady(t, peer, true, time.Second)
+	before, lastInbound := peer.Status(), peer.lastInbound
+	observeSyntheticFrame(t, peer, false, HeartbeatFrame(), 2*time.Second)
+	if peer.Status() != before || peer.lastInbound != lastInbound {
+		t.Fatalf("early heartbeat changed readiness or inbound activity: %+v, %v", peer.Status(), peer.lastInbound)
+	}
+	observeSyntheticReady(t, peer, false, 3*time.Second)
+	if peer.Status().State != PeerOnline {
+		t.Fatalf("remote READY did not complete handshake: %+v", peer.Status())
+	}
+}
+
+// TestPeerEarlyHeartbeatExceptionIsNarrow 验证例外不放宽本机 READY 前、出站心跳或其他报文的检查。
+func TestPeerEarlyHeartbeatExceptionIsNarrow(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		localReady bool
+		outbound   bool
+		frame      Frame
+	}{
+		{"before-local-ready", false, false, HeartbeatFrame()},
+		{"outbound", true, true, HeartbeatFrame()},
+		{"malformed", true, false, Frame{Command: CommandHeartbeat, Payload: `<X_HEARTBEAT docver="2"/>`}},
+		{"other-command", true, false, QuitFrame()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			peer := newSyntheticHandshakenPeer(t)
+			if tc.localReady {
+				observeSyntheticReady(t, peer, true, time.Second)
+			}
+			wire, err := Encode(tc.frame.Command, tc.frame.Payload)
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := peer.Status()
+			if err := peer.Observe(tc.outbound, wire, 2*time.Second); err == nil || peer.Status() != before {
+				t.Fatalf("unexpected observation: %v, %+v", err, peer.Status())
+			}
+		})
+	}
 }
 
 // TestPeerLifecycle 验证已观察到的双向时序、群请求原文处理，以及 QUIT 后独立传输关闭。

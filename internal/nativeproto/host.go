@@ -562,7 +562,7 @@ func (h *Host) distributeDiscovery(ctx context.Context, data []byte, source neti
 		peer.result, peer.err = result, err
 		h.mu.Unlock()
 		if err != nil {
-			_ = h.emit(ClientEvent{Stage: "peer_failed", Role: result.Role, PeerIndex: peer.index, Error: err.Error()})
+			_ = h.emit(ClientEvent{Stage: "peer_failed", Role: result.Role, PeerIndex: peer.index, PeerENet: remote.String(), Error: err.Error()})
 		}
 		h.mu.Lock()
 		peer.stopped = true

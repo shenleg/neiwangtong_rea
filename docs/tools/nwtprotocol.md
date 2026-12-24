@@ -102,7 +102,8 @@ awaiting_node → handshaking → readying → online → closing → closed
 
 - 首先观察可靠连接中的 type 4；身份须与声明的该方向发送者一致。
 - 双向 1000 都存在后才接受 1018；READY 的 UserID 同样与该方向发送者核对。
-- 双向 READY 后才接受心跳、群请求/原文响应和 QUIT；收到或发出 QUIT 只进入 closing，外部明确报告传输关闭才进入 closed。
+- 双向 READY 后才正常处理心跳、群请求/原文响应和 QUIT；唯一的提前心跳例外是本机已发 READY、仍等对端 READY 时，校验并忽略入站 1016，不推进就绪、不计入在线活动，也不延长握手期限。
+- 收到或发出 QUIT 只进入 closing，外部明确报告传输关闭才进入 closed。
 - 不要求两个方向都出现 type 4，避免把实际主会话中不存在的反向节点包变成必要步骤。
 - `timers` 只判断是否到期，不实际发送/断开；关闭会话不能隐式重新上线。
 - 这是一份已观察初始顺序的参考状态模型，不承诺它覆盖所有版本、重连和业务更新场景。
@@ -125,6 +126,7 @@ quit := nativeproto.QuitFrame()
 
 - `Encode/Decode` 只检查正文非空、有效 UTF-8、无 NUL 与帧长，不解析 XML，不制造 MSG_ID 或认证参数。
 - XML 函数使用 `encoding/xml`，拒绝重复必要字段、不支持的版本、命名空间、嵌套和尾随第二根；FEATURE/INFO 的未知叶子与属性保留。
+- `DecodeHandshake` 兼容原版 1000 握手（例如 `INFO/NAME`）中的 `&nbsp;`，将其解码为普通空格；其他未知实体仍拒绝，字面文本 `&amp;nbsp;` 只解码一次。
 - `HandshakePorts` 使用主机序；XML 中的 9 个端口十进制字段由模块交换 16 位字节序。
 - `Handshake` 不默认为调用者补充“足以上线”的资料，也不臆测厂商所有必需叶子；调用者负责本机合法身份和完整初始化。
 - 目前只验证 READY `Param=0`，其他值明确不支持。
